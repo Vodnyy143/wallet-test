@@ -3,4 +3,5 @@
 /src/generated
 *.tsbuildinfo
 .env
-.idea
+.idea/
+
