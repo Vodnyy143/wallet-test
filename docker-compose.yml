@@ -3,6 +3,8 @@ services:
     image: postgres:19
     environment:
       POSTGRES_PASSWORD: postgres
+    ports:
+      - '5432:5432'
     volumes:
       - db-data:/var/lib/postgresql
     healthcheck:
