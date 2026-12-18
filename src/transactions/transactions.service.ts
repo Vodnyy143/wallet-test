@@ -27,6 +27,8 @@ export class TransactionsService {
     amount: string;
     idempotencyKey: string;
   }) {
+    this.assertValidAmount(input.amount);
+
     return this.runIdempotent(
       input.idempotencyKey,
       {
@@ -60,7 +62,46 @@ export class TransactionsService {
     accountId: number;
     amount: string;
     idempotencyKey: string;
-  }) {}
+  }) {
+    this.assertValidAmount(input.amount);
+
+    return this.runIdempotent(
+      input.idempotencyKey,
+      {
+        accountFromId: input.accountId,
+        accountToId: null,
+        amount: input.amount,
+      },
+      async (tx) => {
+        const account = await tx.account.findUnique({
+          where: { id: input.accountId },
+        });
+        if (!account) {
+          throw new NotFoundException('Account not found');
+        }
+
+        const balances = await this.accountsService.getBalances([account.id]);
+
+        const balance = Number(balances.get(account.id)?.balance ?? 0);
+        const amount = Number(input.amount);
+
+        if (amount > balance) {
+          throw new BadRequestException('Insufficient funds');
+        }
+
+        return tx.transaction.create({
+          data: {
+            accountFromId: account.id,
+            accountToId: null,
+            amount: Number(input.amount),
+            idempotencyKey: input.idempotencyKey,
+            status: TransactionStatus.COMPLETED,
+            parentId: null,
+          },
+        });
+      },
+    );
+  }
 
   async transfer(input: {
     fromAccountId: number;
@@ -158,11 +199,11 @@ export class TransactionsService {
 
   private async getAvailable(tx: Prisma.TransactionClient, accountId: number) {}
 
-  private assertValidAmount(amount: string) {
-    if (Number(amount) < 0) {
-      return false;
-    }
+  private assertValidAmount(amount: string): void {
+    const value = Number(amount);
 
-    return true;
+    if (!Number.isFinite(value) || value <= 0) {
+      throw new BadRequestException('Amount must be a positive finite number');
+    }
   }
 }
