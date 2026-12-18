@@ -13,7 +13,7 @@ export class UsersResolver {
   }
 
   @ResolveField(() => [MonthlyStats])
-  getMonthlyStats(@Parent() user: User) {
+  monthlyStats(@Parent() user: User) {
     return this.usersService.getMonthlyStats(user.id);
   }
 }
