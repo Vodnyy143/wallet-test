@@ -73,25 +73,17 @@ export class TransactionsService {
         amount: input.amount,
       },
       async (tx) => {
-        const account = await tx.account.findUnique({
-          where: { id: input.accountId },
-        });
-        if (!account) {
-          throw new NotFoundException('Account not found');
-        }
+        await this.lockAccounts(tx, [input.accountId]);
 
-        const balances = await this.accountsService.getBalances([account.id]);
+        const available = await this.getAvailable(tx, input.accountId);
 
-        const balance = Number(balances.get(account.id)?.balance ?? 0);
-        const amount = Number(input.amount);
-
-        if (amount > balance) {
+        if (Number(input.amount) > available) {
           throw new BadRequestException('Insufficient funds');
         }
 
         return tx.transaction.create({
           data: {
-            accountFromId: account.id,
+            accountFromId: input.accountId,
             accountToId: null,
             amount: Number(input.amount),
             idempotencyKey: input.idempotencyKey,
